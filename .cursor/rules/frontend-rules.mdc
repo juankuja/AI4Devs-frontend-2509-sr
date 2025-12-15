@@ -1,0 +1,556 @@
+# Frontend Development Rules
+
+This document outlines the coding patterns, practices, and conventions currently applied in the frontend codebase.
+
+**📖 For detailed architecture information, see:** [`docs/project-analysis/project-frontend-architecture.md`](../../docs/project-analysis/project-frontend-architecture.md)
+
+## Quick Reference
+
+- **Framework**: React 18.3.1 with TypeScript/JavaScript (migration in progress)
+- **UI**: React Bootstrap 2.10.2 + Bootstrap 5.3.3
+- **Router**: React Router v6
+- **State**: Component-level useState hooks
+- **HTTP**: Mixed usage of fetch API and Axios
+
+## Component Patterns
+
+### Component Definition
+- **ALWAYS** use functional components with hooks
+- **PREFER** arrow function syntax for component definitions
+- **USE** default exports for all components
+
+```javascript
+// ✅ Correct pattern
+const ComponentName = () => {
+  return <div>Content</div>;
+};
+
+export default ComponentName;
+
+// ❌ Avoid class components
+class ComponentName extends React.Component { }
+```
+
+### Component File Extensions
+- **USE** `.tsx` for new TypeScript components
+- **USE** `.js` for legacy JavaScript components
+- **NOTE**: Codebase is in migration from JS to TS - prefer TypeScript for new code
+
+### Imports Organization
+Order imports as follows:
+1. React imports
+2. Third-party libraries (Bootstrap, Router, etc.)
+3. Local components
+4. Assets (images, styles)
+5. Styles (CSS imports)
+
+```javascript
+// ✅ Correct import order
+import React, { useState } from 'react';
+import { Form, Button, Container } from 'react-bootstrap';
+import { Link } from 'react-router-dom';
+import FileUploader from './FileUploader';
+import logo from '../assets/lti-logo.png';
+import './styles.css';
+```
+
+## State Management
+
+### Local Component State
+- **USE** `useState` hook for component-level state
+- **INITIALIZE** state with appropriate default values
+- **DESTRUCTURE** state and setter from useState
+
+```javascript
+// ✅ Correct state management
+const [candidate, setCandidate] = useState({
+  firstName: '',
+  lastName: '',
+  email: '',
+  educations: [],
+  workExperiences: []
+});
+
+const [error, setError] = useState('');
+const [loading, setLoading] = useState(false);
+```
+
+### State Updates
+- **USE** object spread operator for immutable updates
+- **AVOID** direct state mutations
+
+```javascript
+// ✅ Correct - immutable update
+setCandidate({ ...candidate, firstName: value });
+
+// ❌ Wrong - direct mutation
+candidate.firstName = value;
+```
+
+## Routing Patterns
+
+### Router Setup
+- **USE** `BrowserRouter` at the app root (in App.js)
+- **USE** `Routes` and `Route` components from React Router v6
+- **USE** element prop (not component prop) for Route
+
+```javascript
+// ✅ Correct routing pattern
+<BrowserRouter>
+  <Routes>
+    <Route path="/" element={<Dashboard />} />
+    <Route path="/add-candidate" element={<AddCandidate />} />
+  </Routes>
+</BrowserRouter>
+```
+
+### Navigation
+- **USE** `Link` component for declarative navigation
+- **WRAP** Link components around buttons when needed
+
+```javascript
+// ✅ Correct navigation
+<Link to="/add-candidate">
+  <Button variant="primary">Add Candidate</Button>
+</Link>
+```
+
+## UI Component Patterns
+
+### React Bootstrap Usage
+- **PREFER** React Bootstrap components over plain HTML
+- **USE** semantic components (Container, Row, Col, Card, Form, Button)
+- **USE** Bootstrap utility classes for spacing and alignment
+
+```javascript
+// ✅ Correct Bootstrap usage
+<Container className="mt-5">
+  <Row>
+    <Col md={6}>
+      <Card className="shadow p-4">
+        <Form.Group controlId="firstName">
+          <Form.Label>Name</Form.Label>
+          <Form.Control type="text" required />
+        </Form.Group>
+      </Card>
+    </Col>
+  </Row>
+</Container>
+```
+
+### Layout Patterns
+- **USE** `Container` for main page wrapper with `mt-5` top margin
+- **USE** `Row` and `Col` for responsive grid layouts
+- **USE** `md={6}` or `md={4}` for column breakpoints
+- **USE** `Card` component with `shadow` and `p-4` for content containers
+
+### Spacing and Styling
+- **USE** Bootstrap utility classes for spacing:
+  - `mt-*` (margin-top)
+  - `mb-*` (margin-bottom)
+  - `p-*` (padding)
+- **USE** `text-center` for centered text
+- **USE** `shadow` or `shadow-sm` for depth
+- **USE** inline styles sparingly for specific measurements
+
+```javascript
+// ✅ Common spacing pattern
+<div className="mb-3">      // margin-bottom: 1rem
+<Button className="mt-2">  // margin-top: 0.5rem
+<img style={{ width: '150px' }} />  // specific size
+```
+
+### Button Variants
+- **USE** `variant="primary"` for main actions
+- **USE** `variant="secondary"` for secondary actions
+- **USE** `variant="danger"` for destructive actions
+- **ADD** `btn-block` class for full-width buttons (deprecated in Bootstrap 5, but still in use)
+
+## Form Patterns
+
+### Form Structure
+- **WRAP** forms in React Bootstrap `Form` component
+- **USE** `Form.Group` with `controlId` for each field
+- **USE** `Form.Label` and `Form.Control` for inputs
+- **HANDLE** submission with `onSubmit` prop and preventDefault
+
+```javascript
+// ✅ Correct form pattern
+<Form onSubmit={handleSubmit}>
+  <Form.Group controlId="email">
+    <Form.Label>Email</Form.Label>
+    <Form.Control
+      type="email"
+      name="email"
+      required
+      onChange={(e) => setState({ ...state, email: e.target.value })}
+    />
+  </Form.Group>
+  <Button type="submit">Submit</Button>
+</Form>
+```
+
+### Form Validation
+- **USE** HTML5 validation with `required` attribute
+- **USE** appropriate input types (email, tel, date, text)
+- **DISPLAY** error messages using Alert component
+
+### Dynamic Form Sections
+- **IMPLEMENT** add/remove functionality for dynamic lists
+- **USE** map function to render dynamic sections
+- **USE** array index as key (acceptable for this codebase)
+
+```javascript
+// ✅ Pattern for dynamic sections
+const handleAddSection = (section) => {
+  const newItem = { field1: '', field2: '' };
+  setCandidate({ ...candidate, [section]: [...candidate[section], newItem] });
+};
+
+const handleRemoveSection = (index, section) => {
+  const updated = [...candidate[section]];
+  updated.splice(index, 1);
+  setCandidate({ ...candidate, [section]: updated });
+};
+
+{candidate.educations.map((education, index) => (
+  <div key={index}>
+    {/* Form fields */}
+    <Button variant="danger" onClick={() => handleRemoveSection(index, 'educations')}>
+      <Trash /> Eliminar
+    </Button>
+  </div>
+))}
+```
+
+### Date Handling
+- **USE** `react-datepicker` for date inputs
+- **FORMAT** dates as `yyyy-MM-dd` (ISO format)
+- **CONVERT** dates to ISO string before API submission
+
+```javascript
+// ✅ Date picker usage
+<DatePicker
+  selected={education.startDate}
+  onChange={(date) => handleDateChange(date, index, 'educations', 'startDate')}
+  dateFormat="yyyy-MM-dd"
+  placeholderText="Fecha de Inicio"
+  className="form-control shadow-sm"
+/>
+
+// ✅ Date formatting for API
+startDate: date ? date.toISOString().slice(0, 10) : ''
+```
+
+## API Integration
+
+### Service Layer Pattern
+- **CREATE** service files in `services/` directory
+- **EXPORT** named functions for each API operation
+- **ENCAPSULATE** API calls within service functions
+
+```javascript
+// ✅ Service pattern in services/candidateService.js
+export const uploadCV = async (file) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await axios.post('http://localhost:3010/upload', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  });
+  return response.data;
+};
+```
+
+### API Calls in Components
+- **USE** `async/await` syntax
+- **WRAP** API calls in try-catch blocks
+- **HANDLE** loading states with useState
+- **DISPLAY** error and success messages
+
+```javascript
+// ✅ API call pattern in components
+const handleSubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const res = await fetch('http://localhost:3010/candidates', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(candidateData)
+    });
+    
+    if (res.status === 201) {
+      setSuccessMessage('Candidato añadido con éxito');
+      setError('');
+    } else {
+      throw new Error('Error al enviar datos');
+    }
+  } catch (error) {
+    setError('Error: ' + error.message);
+    setSuccessMessage('');
+  }
+};
+```
+
+### HTTP Methods
+- **USE** native `fetch` API OR `axios` (both are currently in use)
+- **NOTE**: Codebase has mixed usage - maintain consistency within same file
+
+### API URLs
+- **CURRENT PATTERN**: Hardcoded `http://localhost:3010` endpoints
+- **NOTE**: This is technical debt - should be environment-based config
+
+### File Upload Pattern
+- **USE** `FormData` for file uploads
+- **INCLUDE** `Content-Type: multipart/form-data` header (when using axios)
+- **OMIT** Content-Type header when using fetch with FormData
+
+## Error Handling
+
+### User Feedback
+- **USE** `Alert` component from React Bootstrap
+- **DISPLAY** errors with `variant="danger"`
+- **DISPLAY** success with `variant="success"`
+- **PLACE** alerts after form submission buttons
+
+```javascript
+// ✅ User feedback pattern
+{error && <Alert variant="danger" className="mt-3">{error}</Alert>}
+{successMessage && <Alert variant="success" className="mt-3">{successMessage}</Alert>}
+```
+
+### Loading States
+- **USE** `Spinner` component from React Bootstrap
+- **SHOW** spinner during async operations
+- **SET** loading state before and after operations
+
+```javascript
+// ✅ Loading state pattern
+<Button onClick={handleAction}>
+  {loading ? (
+    <Spinner animation="border" role="status" size="sm" />
+  ) : (
+    'Button Text'
+  )}
+</Button>
+```
+
+## TypeScript Patterns (for .tsx files)
+
+### Type Definitions
+- **DEFINE** types inline for simple structures
+- **USE** interface or type for complex structures
+- **SPECIFY** React.FC for functional components
+
+```typescript
+// ✅ TypeScript patterns
+type Position = {
+  title: string;
+  manager: string;
+  deadline: string;
+  status: 'Abierto' | 'Contratado' | 'Cerrado' | 'Borrador';
+};
+
+const Positions: React.FC = () => {
+  // component logic
+};
+```
+
+## Styling Guidelines
+
+### CSS Strategy
+- **USE** Bootstrap classes as primary styling method
+- **CREATE** global CSS in `index.css` and `App.css`
+- **AVOID** component-specific CSS files (not currently used)
+- **USE** inline styles only for specific measurements
+
+### Common Class Patterns
+```
+Layout:       Container, Row, Col
+Spacing:      mt-*, mb-*, p-*
+Depth:        shadow, shadow-sm
+Alignment:    text-center, d-flex, justify-content-*
+Width:        btn-block (full width buttons)
+```
+
+## Component Props
+
+### JavaScript Components
+- **DESTRUCTURE** props in function parameters
+- **NOTE**: No PropTypes validation currently in use (technical debt)
+
+```javascript
+// ✅ Current pattern (JS files)
+const FileUploader = ({ onChange, onUpload }) => {
+  // component logic
+};
+```
+
+### TypeScript Components
+- **DEFINE** prop types explicitly when using TypeScript
+
+## Naming Conventions
+
+### Files
+- **USE** PascalCase for component files: `RecruiterDashboard.js`
+- **USE** camelCase for service files: `candidateService.js`
+- **MATCH** file name to component name
+
+### Variables and Functions
+- **USE** camelCase for variables: `firstName`, `handleSubmit`
+- **PREFIX** boolean variables with `is`, `has`, `should`: `isLoading`
+- **PREFIX** event handlers with `handle`: `handleInputChange`
+
+### React Hooks
+- **DESTRUCTURE** as `[value, setValue]` pattern
+- **NAME** setters with `set` prefix: `setCandidate`, `setError`
+
+## Icons
+
+- **IMPORT** icons individually from `react-bootstrap-icons`
+- **USE** as React components
+
+```javascript
+// ✅ Icon usage
+import { Trash } from 'react-bootstrap-icons';
+
+<Button variant="danger">
+  <Trash /> Eliminar
+</Button>
+```
+
+## Language & Localization
+
+### Current State
+- **UI TEXT**: Spanish (current standard in codebase)
+- **CODE**: English (variables, functions, comments)
+- **NOTE**: No i18n library in use - hardcoded Spanish strings
+
+### Text Examples
+```
+Common Spanish UI text:
+- "Añadir Candidato" (Add Candidate)
+- "Enviar" (Submit)
+- "Eliminar" (Delete)
+- "Fecha de Inicio" (Start Date)
+- "Fecha de Fin" (End Date)
+```
+
+## Testing
+
+- **FRAMEWORK**: Jest and React Testing Library configured
+- **NOTE**: Test files not currently present - see architecture doc for testing strategy
+
+## Code Quality Standards
+
+### DO
+✅ Use functional components with hooks
+✅ Keep components focused and single-responsibility
+✅ Use Bootstrap components and utility classes
+✅ Handle loading and error states
+✅ Use try-catch for async operations
+✅ Destructure props and state
+✅ Use semantic HTML through React Bootstrap
+✅ Format dates consistently (ISO format)
+✅ Validate forms with HTML5 validation
+
+### DON'T
+❌ Use class components
+❌ Mutate state directly
+❌ Mix multiple concerns in one component
+❌ Forget error handling for API calls
+❌ Use var (use const/let instead)
+❌ Hardcode magic numbers without explanation
+❌ Create components without proper spacing/layout
+
+## Known Technical Debt
+
+**Key Issues:**
+- Mixed JS/TS (prefer TypeScript for new code)
+- Hardcoded API URLs (should use environment variables)
+- No global state management
+- Large monolithic components
+- Mock data in Positions component
+
+**When Writing New Code:**
+- **PREFER** TypeScript (.tsx) over JavaScript
+- **MAINTAIN** consistency with existing patterns
+- **SEE** architecture doc for complete technical debt analysis and refactoring recommendations
+
+## Common Component Structures
+
+### Page Component Pattern
+```javascript
+import React, { useState } from 'react';
+import { Container, Row, Col, Card } from 'react-bootstrap';
+
+const PageName = () => {
+  const [state, setState] = useState(initialState);
+
+  const handleAction = async () => {
+    // handle logic
+  };
+
+  return (
+    <Container className="mt-5">
+      <h1 className="mb-4 text-center">Page Title</h1>
+      <Card className="shadow p-4">
+        {/* Page content */}
+      </Card>
+    </Container>
+  );
+};
+
+export default PageName;
+```
+
+### Reusable Component Pattern
+```javascript
+import React, { useState } from 'react';
+import { Button } from 'react-bootstrap';
+
+const ComponentName = ({ onAction, onChange }) => {
+  const [localState, setLocalState] = useState('');
+
+  return (
+    <div>
+      {/* Component content */}
+    </div>
+  );
+};
+
+export default ComponentName;
+```
+
+## Performance Considerations
+
+- **Current**: Standard Create React App optimizations only
+- **When needed**: Use React.lazy() for routes, useMemo/useCallback for expensive computations
+- **See architecture doc** for detailed performance analysis and recommendations
+
+## Accessibility
+
+### Current Practices
+- Use semantic HTML through React Bootstrap
+- Include aria labels on form controls
+- Use proper input types for accessibility
+
+```javascript
+// ✅ Accessible form controls
+<FormControl
+  type="file"
+  onChange={handleFileChange}
+  aria-label="File"
+  aria-describedby="basic-addon2"
+/>
+```
+
+## Summary
+
+**Key Principles:**
+- Functional components with hooks only
+- React Bootstrap for UI consistency
+- Service layer pattern for API calls
+- Component-level state management
+- TypeScript preferred for new code (migration in progress)
+
+**For complete architecture details, technical debt, and future enhancements, refer to:** [`docs/project-analysis/project-frontend-architecture.md`](../../docs/project-analysis/project-frontend-architecture.md)

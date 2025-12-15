@@ -1,0 +1,830 @@
+# Frontend Testing Rules
+
+This document outlines the testing patterns, practices, and conventions for the frontend codebase.
+
+**📖 For detailed testing analysis and strategy, see:** [`docs/project-analysis/project-testing.md`](../../docs/project-analysis/project-testing.md)
+
+## Quick Reference
+
+- **Testing Framework**: Jest (via react-scripts)
+- **Component Testing**: React Testing Library (@testing-library/react)
+- **DOM Matchers**: @testing-library/jest-dom
+- **User Interactions**: @testing-library/user-event
+- **Coverage Requirement**: **100% coverage on all new code**
+- **Test Location**: Collocated tests alongside source files (`ComponentName.test.js` or `ComponentName.test.tsx`)
+
+## Coverage Requirements
+
+### Mandatory Coverage
+- **ALL new code MUST achieve 100% test coverage**
+- This includes:
+  - All component files (`.js` or `.tsx`)
+  - All service files (`.js`)
+  - All utility functions
+  - All custom hooks
+  - All error handling paths
+  - All conditional branches
+
+### Coverage Verification
+- Run tests with coverage: `npm test -- --coverage --watchAll=false`
+- Verify coverage reports before committing
+- Ensure all statements, branches, functions, and lines are covered
+
+## Test File Structure
+
+### Naming Convention
+- **USE** `{ComponentName}.test.js` for JavaScript components
+- **USE** `{ComponentName}.test.tsx` for TypeScript components
+- **USE** `{serviceName}.test.js` for service files
+- **PLACE** test files alongside source files (collocated pattern)
+
+```
+src/
+├── components/
+│   ├── AddCandidateForm.js
+│   ├── AddCandidateForm.test.js      ← Test file
+│   ├── FileUploader.js
+│   └── FileUploader.test.js          ← Test file
+└── services/
+    ├── candidateService.js
+    └── candidateService.test.js      ← Test file
+```
+
+### Test File Template
+
+```javascript
+import React from 'react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import '@testing-library/jest-dom';
+import ComponentName from './ComponentName';
+
+describe('ComponentName', () => {
+  // Test cases
+});
+```
+
+## Testing Patterns
+
+### 1. Arrange-Act-Assert (AAA) Pattern
+
+**ALWAYS** structure tests using the AAA pattern for clarity:
+
+```javascript
+describe('AddCandidateForm', () => {
+  it('should render form fields correctly', () => {
+    // ARRANGE: Set up test data and render component
+    render(<AddCandidateForm />);
+    
+    // ACT: Query for elements (implicit in this case)
+    
+    // ASSERT: Verify expected behavior
+    expect(screen.getByLabelText('Nombre')).toBeInTheDocument();
+    expect(screen.getByLabelText('Apellido')).toBeInTheDocument();
+    expect(screen.getByLabelText('Correo Electrónico')).toBeInTheDocument();
+  });
+});
+```
+
+### 2. Describe/It Structure
+
+**USE** hierarchical test organization with `describe` blocks:
+
+```javascript
+describe('ComponentName', () => {
+  describe('rendering', () => {
+    it('should render all form fields', () => { });
+    it('should display initial values', () => { });
+  });
+
+  describe('user interactions', () => {
+    it('should update input values on change', () => { });
+    it('should submit form with valid data', () => { });
+  });
+
+  describe('error handling', () => {
+    it('should display error message on API failure', () => { });
+  });
+});
+```
+
+### 3. Component Rendering Tests
+
+**TEST** component rendering and initial state:
+
+```javascript
+describe('RecruiterDashboard', () => {
+  it('should render dashboard title', () => {
+    render(<RecruiterDashboard />);
+    expect(screen.getByText('Dashboard del Reclutador')).toBeInTheDocument();
+  });
+
+  it('should render navigation buttons', () => {
+    render(<RecruiterDashboard />);
+    expect(screen.getByText('Añadir Nuevo Candidato')).toBeInTheDocument();
+    expect(screen.getByText('Ir a Posiciones')).toBeInTheDocument();
+  });
+
+  it('should render logo image', () => {
+    render(<RecruiterDashboard />);
+    const logo = screen.getByAltText('LTI Logo');
+    expect(logo).toBeInTheDocument();
+    expect(logo).toHaveAttribute('src');
+  });
+});
+```
+
+### 4. Form Input Testing
+
+**TEST** form inputs, validation, and user interactions:
+
+```javascript
+describe('AddCandidateForm', () => {
+  it('should update firstName when user types', async () => {
+    const user = userEvent.setup();
+    
+    // ARRANGE
+    render(<AddCandidateForm />);
+    const firstNameInput = screen.getByLabelText('Nombre');
+    
+    // ACT
+    await user.type(firstNameInput, 'Juan');
+    
+    // ASSERT
+    expect(firstNameInput).toHaveValue('Juan');
+  });
+
+  it('should require email field', () => {
+    render(<AddCandidateForm />);
+    const emailInput = screen.getByLabelText('Correo Electrónico');
+    expect(emailInput).toBeRequired();
+  });
+
+  it('should validate email format', async () => {
+    const user = userEvent.setup();
+    render(<AddCandidateForm />);
+    
+    const emailInput = screen.getByLabelText('Correo Electrónico');
+    await user.type(emailInput, 'invalid-email');
+    
+    // HTML5 validation will mark as invalid
+    expect(emailInput).toBeInvalid();
+  });
+});
+```
+
+### 5. Dynamic List Testing
+
+**TEST** add/remove functionality for dynamic sections:
+
+```javascript
+describe('AddCandidateForm', () => {
+  it('should add new education section when button is clicked', async () => {
+    const user = userEvent.setup();
+    render(<AddCandidateForm />);
+    
+    // ARRANGE: Find add button
+    const addEducationButton = screen.getByText('Añadir Educación');
+    
+    // ACT: Click add button
+    await user.click(addEducationButton);
+    
+    // ASSERT: Verify new section appears
+    expect(screen.getByPlaceholderText('Institución')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Título')).toBeInTheDocument();
+  });
+
+  it('should remove education section when delete button is clicked', async () => {
+    const user = userEvent.setup();
+    render(<AddCandidateForm />);
+    
+    // ARRANGE: Add a section first
+    const addButton = screen.getByText('Añadir Educación');
+    await user.click(addButton);
+    
+    const institutionInput = screen.getByPlaceholderText('Institución');
+    expect(institutionInput).toBeInTheDocument();
+    
+    // ACT: Remove the section
+    const deleteButtons = screen.getAllByText(/Eliminar/i);
+    await user.click(deleteButtons[0]);
+    
+    // ASSERT: Section should be removed
+    expect(institutionInput).not.toBeInTheDocument();
+  });
+});
+```
+
+### 6. API Integration Testing
+
+**MOCK** API calls and test async operations:
+
+```javascript
+// Mock fetch globally
+global.fetch = jest.fn();
+
+describe('AddCandidateForm', () => {
+  beforeEach(() => {
+    fetch.mockClear();
+  });
+
+  it('should submit form successfully and display success message', async () => {
+    const user = userEvent.setup();
+    
+    // ARRANGE: Mock successful API response
+    fetch.mockResolvedValueOnce({
+      status: 201,
+      ok: true,
+      json: async () => ({ data: { id: 1 } })
+    });
+
+    render(<AddCandidateForm />);
+    
+    // ACT: Fill form and submit
+    await user.type(screen.getByLabelText('Nombre'), 'Juan');
+    await user.type(screen.getByLabelText('Apellido'), 'Pérez');
+    await user.type(screen.getByLabelText('Correo Electrónico'), 'juan@example.com');
+    
+    const submitButton = screen.getByRole('button', { name: /enviar/i });
+    await user.click(submitButton);
+    
+    // ASSERT: Verify success message appears
+    await waitFor(() => {
+      expect(screen.getByText('Candidato añadido con éxito')).toBeInTheDocument();
+    });
+    
+    expect(fetch).toHaveBeenCalledWith(
+      'http://localhost:3010/candidates',
+      expect.objectContaining({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      })
+    );
+  });
+
+  it('should display error message on API failure', async () => {
+    const user = userEvent.setup();
+    
+    // ARRANGE: Mock failed API response
+    fetch.mockRejectedValueOnce(new Error('Network error'));
+
+    render(<AddCandidateForm />);
+    
+    // ACT: Submit form
+    await user.type(screen.getByLabelText('Nombre'), 'Juan');
+    await user.type(screen.getByLabelText('Correo Electrónico'), 'juan@example.com');
+    await user.click(screen.getByRole('button', { name: /enviar/i }));
+    
+    // ASSERT: Verify error message appears
+    await waitFor(() => {
+      expect(screen.getByText(/Error al añadir candidato/i)).toBeInTheDocument();
+    });
+  });
+
+  it('should handle 400 status code with error message', async () => {
+    const user = userEvent.setup();
+    
+    // ARRANGE: Mock 400 response
+    fetch.mockResolvedValueOnce({
+      status: 400,
+      ok: false,
+      json: async () => ({ message: 'Email already exists' })
+    });
+
+    render(<AddCandidateForm />);
+    
+    // ACT: Submit form
+    await user.type(screen.getByLabelText('Nombre'), 'Juan');
+    await user.type(screen.getByLabelText('Correo Electrónico'), 'existing@example.com');
+    await user.click(screen.getByRole('button', { name: /enviar/i }));
+    
+    // ASSERT: Verify error message
+    await waitFor(() => {
+      expect(screen.getByText(/Datos inválidos/i)).toBeInTheDocument();
+    });
+  });
+});
+```
+
+### 7. File Upload Testing
+
+**TEST** file upload functionality:
+
+```javascript
+describe('FileUploader', () => {
+  it('should call onChange when file is selected', async () => {
+    const user = userEvent.setup();
+    const mockOnChange = jest.fn();
+    const mockOnUpload = jest.fn();
+    
+    render(<FileUploader onChange={mockOnChange} onUpload={mockOnUpload} />);
+    
+    // ARRANGE: Create a mock file
+    const file = new File(['test content'], 'test.pdf', { type: 'application/pdf' });
+    const fileInput = screen.getByLabelText('File');
+    
+    // ACT: Simulate file selection
+    await user.upload(fileInput, file);
+    
+    // ASSERT: Verify onChange was called
+    expect(mockOnChange).toHaveBeenCalledWith(file);
+    expect(screen.getByText(/Selected file: test.pdf/i)).toBeInTheDocument();
+  });
+
+  it('should upload file and call onUpload callback', async () => {
+    const user = userEvent.setup();
+    const mockOnUpload = jest.fn();
+    
+    // ARRANGE: Mock fetch for file upload
+    global.fetch = jest.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ filePath: '/uploads/test.pdf', fileType: 'application/pdf' })
+    });
+
+    render(<FileUploader onUpload={mockOnUpload} />);
+    
+    // ACT: Select and upload file
+    const file = new File(['content'], 'test.pdf', { type: 'application/pdf' });
+    const fileInput = screen.getByLabelText('File');
+    await user.upload(fileInput, file);
+    
+    const uploadButton = screen.getByText('Subir Archivo');
+    await user.click(uploadButton);
+    
+    // ASSERT: Verify upload success
+    await waitFor(() => {
+      expect(screen.getByText('Archivo subido con éxito')).toBeInTheDocument();
+      expect(mockOnUpload).toHaveBeenCalled();
+    });
+  });
+
+  it('should display loading spinner during upload', async () => {
+    const user = userEvent.setup();
+    
+    // ARRANGE: Mock slow fetch
+    global.fetch = jest.fn().mockImplementation(() => 
+      new Promise(resolve => setTimeout(() => resolve({
+        ok: true,
+        json: async () => ({ filePath: '/uploads/test.pdf' })
+      }), 100))
+    );
+
+    render(<FileUploader />);
+    
+    // ACT: Start upload
+    const file = new File(['content'], 'test.pdf');
+    await user.upload(screen.getByLabelText('File'), file);
+    await user.click(screen.getByText('Subir Archivo'));
+    
+    // ASSERT: Verify spinner appears
+    expect(screen.getByRole('status')).toBeInTheDocument();
+  });
+});
+```
+
+### 8. Service Layer Testing
+
+**TEST** service functions with mocked API calls:
+
+```javascript
+import { uploadCV, sendCandidateData } from './candidateService';
+import axios from 'axios';
+
+jest.mock('axios');
+
+describe('candidateService', () => {
+  describe('uploadCV', () => {
+    it('should upload file and return file data', async () => {
+      // ARRANGE: Mock axios response
+      const mockFileData = { filePath: '/uploads/cv.pdf', fileType: 'application/pdf' };
+      axios.post.mockResolvedValueOnce({ data: mockFileData });
+
+      const file = new File(['content'], 'cv.pdf', { type: 'application/pdf' });
+      
+      // ACT: Call service function
+      const result = await uploadCV(file);
+      
+      // ASSERT: Verify result and API call
+      expect(result).toEqual(mockFileData);
+      expect(axios.post).toHaveBeenCalledWith(
+        'http://localhost:3010/upload',
+        expect.any(FormData),
+        expect.objectContaining({
+          headers: { 'Content-Type': 'multipart/form-data' }
+        })
+      );
+    });
+
+    it('should throw error on upload failure', async () => {
+      // ARRANGE: Mock axios error
+      const mockError = { response: { data: { message: 'Upload failed' } } };
+      axios.post.mockRejectedValueOnce(mockError);
+
+      const file = new File(['content'], 'cv.pdf');
+      
+      // ACT & ASSERT: Verify error is thrown
+      await expect(uploadCV(file)).rejects.toThrow('Error al subir el archivo:');
+    });
+  });
+
+  describe('sendCandidateData', () => {
+    it('should send candidate data and return response', async () => {
+      // ARRANGE
+      const candidateData = {
+        firstName: 'Juan',
+        lastName: 'Pérez',
+        email: 'juan@example.com'
+      };
+      const mockResponse = { data: { id: 1, ...candidateData } };
+      axios.post.mockResolvedValueOnce(mockResponse);
+      
+      // ACT
+      const result = await sendCandidateData(candidateData);
+      
+      // ASSERT
+      expect(result).toEqual(mockResponse.data);
+      expect(axios.post).toHaveBeenCalledWith(
+        'http://localhost:3010/candidates',
+        candidateData
+      );
+    });
+  });
+});
+```
+
+### 9. Router Testing
+
+**TEST** navigation and routing behavior:
+
+```javascript
+import { BrowserRouter } from 'react-router-dom';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import RecruiterDashboard from './RecruiterDashboard';
+
+describe('RecruiterDashboard', () => {
+  it('should navigate to add candidate page when button is clicked', async () => {
+    const user = userEvent.setup();
+    
+    render(
+      <BrowserRouter>
+        <RecruiterDashboard />
+      </BrowserRouter>
+    );
+    
+    const addCandidateLink = screen.getByRole('link', { name: /añadir nuevo candidato/i });
+    expect(addCandidateLink).toHaveAttribute('href', '/add-candidate');
+  });
+});
+```
+
+### 10. Error State Testing
+
+**TEST** error handling and error message display:
+
+```javascript
+describe('AddCandidateForm', () => {
+  it('should display error alert when error state is set', () => {
+    // This would require testing internal state or using a test wrapper
+    // For components with error state, test error display
+    render(<AddCandidateForm />);
+    
+    // Simulate error condition (this depends on component implementation)
+    // Then verify error alert appears
+    // expect(screen.getByRole('alert')).toHaveTextContent(/error/i);
+  });
+
+  it('should clear error message on successful submission', async () => {
+    const user = userEvent.setup();
+    
+    // ARRANGE: First cause an error, then success
+    global.fetch = jest.fn()
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockResolvedValueOnce({ status: 201, ok: true, json: async () => ({}) });
+
+    render(<AddCandidateForm />);
+    
+    // ACT: Submit with error
+    await user.type(screen.getByLabelText('Nombre'), 'Juan');
+    await user.type(screen.getByLabelText('Correo Electrónico'), 'juan@example.com');
+    await user.click(screen.getByRole('button', { name: /enviar/i }));
+    
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    });
+    
+    // ACT: Submit successfully
+    await user.click(screen.getByRole('button', { name: /enviar/i }));
+    
+    // ASSERT: Error should be cleared, success shown
+    await waitFor(() => {
+      expect(screen.queryByText(/error/i)).not.toBeInTheDocument();
+      expect(screen.getByText('Candidato añadido con éxito')).toBeInTheDocument();
+    });
+  });
+});
+```
+
+## Testing Library Best Practices
+
+### Query Priority
+
+**USE** queries in this order of preference:
+
+1. **getByRole** - Most accessible (preferred)
+2. **getByLabelText** - For form inputs
+3. **getByPlaceholderText** - When label not available
+4. **getByText** - For text content
+5. **getByTestId** - Last resort (avoid if possible)
+
+```javascript
+// ✅ Preferred: getByRole
+const submitButton = screen.getByRole('button', { name: /enviar/i });
+
+// ✅ Good: getByLabelText for forms
+const emailInput = screen.getByLabelText('Correo Electrónico');
+
+// ⚠️ Acceptable: getByPlaceholderText
+const searchInput = screen.getByPlaceholderText('Buscar por título');
+
+// ❌ Avoid: getByTestId unless necessary
+const element = screen.getByTestId('custom-element');
+```
+
+### Async Testing
+
+**USE** `waitFor` for async operations:
+
+```javascript
+it('should load data and display results', async () => {
+  render(<Component />);
+  
+  // Wait for async operation to complete
+  await waitFor(() => {
+    expect(screen.getByText('Results loaded')).toBeInTheDocument();
+  });
+});
+```
+
+### User Event Setup
+
+**ALWAYS** setup userEvent before use:
+
+```javascript
+it('should handle user interaction', async () => {
+  const user = userEvent.setup();
+  render(<Component />);
+  
+  await user.click(screen.getByRole('button'));
+  await user.type(screen.getByLabelText('Input'), 'text');
+});
+```
+
+## Mocking Patterns
+
+### Mock Fetch API
+
+```javascript
+// At the top of test file
+global.fetch = jest.fn();
+
+beforeEach(() => {
+  fetch.mockClear();
+});
+
+// In tests
+fetch.mockResolvedValueOnce({
+  status: 201,
+  ok: true,
+  json: async () => ({ data: {} })
+});
+```
+
+### Mock Axios
+
+```javascript
+import axios from 'axios';
+jest.mock('axios');
+
+// In tests
+axios.post.mockResolvedValueOnce({ data: {} });
+```
+
+### Mock React Router
+
+```javascript
+import { BrowserRouter } from 'react-router-dom';
+
+// Wrap component in BrowserRouter for tests
+render(
+  <BrowserRouter>
+    <Component />
+  </BrowserRouter>
+);
+```
+
+## Common Assertions
+
+### Jest DOM Matchers
+
+**USE** custom matchers from `@testing-library/jest-dom`:
+
+```javascript
+// Element presence
+expect(element).toBeInTheDocument();
+expect(element).not.toBeInTheDocument();
+
+// Form inputs
+expect(input).toHaveValue('text');
+expect(input).toBeRequired();
+expect(input).toBeDisabled();
+expect(input).toBeInvalid();
+
+// Text content
+expect(element).toHaveTextContent('text');
+expect(element).toContainHTML('<span>text</span>');
+
+// Attributes
+expect(element).toHaveAttribute('href', '/path');
+expect(element).toHaveClass('className');
+```
+
+### Function Call Assertions
+
+```javascript
+// Mock function calls
+expect(mockFunction).toHaveBeenCalled();
+expect(mockFunction).toHaveBeenCalledTimes(2);
+expect(mockFunction).toHaveBeenCalledWith(arg1, arg2);
+expect(mockFunction).toHaveBeenCalledWith(
+  expect.objectContaining({ key: 'value' })
+);
+```
+
+## Test Organization
+
+### Test Structure Template
+
+```javascript
+import React from 'react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import '@testing-library/jest-dom';
+import ComponentName from './ComponentName';
+
+// Mock external dependencies
+global.fetch = jest.fn();
+// or
+jest.mock('axios');
+
+describe('ComponentName', () => {
+  beforeEach(() => {
+    // Reset mocks before each test
+    fetch.mockClear();
+  });
+
+  describe('rendering', () => {
+    it('should render component', () => {
+      render(<ComponentName />);
+      expect(screen.getByRole('heading')).toBeInTheDocument();
+    });
+  });
+
+  describe('user interactions', () => {
+    it('should handle user input', async () => {
+      const user = userEvent.setup();
+      render(<ComponentName />);
+      // Test implementation
+    });
+  });
+
+  describe('API integration', () => {
+    it('should handle successful API call', async () => {
+      // Mock API response
+      // Test implementation
+    });
+
+    it('should handle API error', async () => {
+      // Mock API error
+      // Test implementation
+    });
+  });
+
+  describe('error handling', () => {
+    it('should display error messages', () => {
+      // Test implementation
+    });
+  });
+});
+```
+
+## TypeScript Testing
+
+### TypeScript Component Tests
+
+**USE** `.test.tsx` extension for TypeScript components:
+
+```typescript
+import React from 'react';
+import { render, screen } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import Positions from './Positions';
+
+describe('Positions', () => {
+  it('should render positions list', () => {
+    render(<Positions />);
+    expect(screen.getByText('Posiciones')).toBeInTheDocument();
+  });
+
+  it('should render position cards', () => {
+    render(<Positions />);
+    expect(screen.getByText('Senior Backend Engineer')).toBeInTheDocument();
+  });
+});
+```
+
+## Running Tests
+
+### Test Commands
+
+```bash
+# Run all tests
+npm test
+
+# Run tests with coverage
+npm test -- --coverage --watchAll=false
+
+# Run specific test file
+npm test -- AddCandidateForm.test.js
+
+# Run tests in watch mode (default)
+npm test
+```
+
+### Coverage Reports
+
+- Coverage reports are generated in `coverage/` directory
+- Review coverage before committing
+- Ensure 100% coverage for all new code
+
+## Testing Checklist
+
+Before committing new code, ensure:
+
+- [ ] Test file created with `.test.js` or `.test.tsx` extension
+- [ ] Test file placed alongside source file (collocated)
+- [ ] All component rendering paths tested
+- [ ] All user interactions tested
+- [ ] All API calls mocked and tested
+- [ ] All error scenarios tested
+- [ ] All conditional branches tested
+- [ ] Coverage report shows 100% for new code
+- [ ] Tests use AAA pattern (Arrange-Act-Assert)
+- [ ] Tests use descriptive `it()` statements
+- [ ] Tests are independent and can run in any order
+- [ ] Mocks are cleared in `beforeEach` hooks
+
+## Common Testing Patterns Summary
+
+| Pattern | Usage | Example |
+|---------|-------|---------|
+| **Component Rendering** | Test initial render | `expect(screen.getByText('Title')).toBeInTheDocument()` |
+| **Form Inputs** | Test user input | `await user.type(input, 'text')` |
+| **Button Clicks** | Test interactions | `await user.click(button)` |
+| **API Calls** | Mock and verify | `fetch.mockResolvedValueOnce({...})` |
+| **Async Operations** | Wait for completion | `await waitFor(() => {...})` |
+| **Error States** | Test error handling | `expect(screen.getByRole('alert')).toBeInTheDocument()` |
+| **Dynamic Lists** | Test add/remove | Add item, verify presence, remove, verify absence |
+
+## Summary
+
+**Key Principles:**
+- **100% coverage required** for all new code
+- Use React Testing Library queries (prefer `getByRole`, `getByLabelText`)
+- Follow AAA pattern (Arrange-Act-Assert)
+- Mock external dependencies (fetch, axios, APIs)
+- Test user interactions, not implementation details
+- Use `waitFor` for async operations
+- Collocate test files with source files
+- Use descriptive test descriptions
+- Always test Both Expected and Edge Cases
+  - Include tests for:
+    - Normal expected behavior  
+    - Edge cases (empty input, null values, overflow)  
+    - All Error and exception scenarios.
+- Ensure that all fields with minimum and maximum constraints—whether numeric, textual, temporal, or otherwise—include full boundary testing: below minimum, minimum, maximum, and above maximum.
+- Keep Tests Small and Focused:
+  - Each test should evaluate **one behavior**, not several.
+  - If a test fails, it should be clear **exactly what broke**.
+- Test Public Interfaces, Not Internals
+  - Unit tests should target the public behavior, not private implementation. **Your tests should not call component's private methods directly**
+  - Refactoring internals should not break tests.
+- Treat Tests as First-Class Code
+  - Your tests are part of the codebase—apply:
+    - Refactoring
+    - DRY (don’t repeat yourself)
+    - Linting
+    - Code reviews
+- Keep tests DRY (Don’t Repeat Yourself) by extracting reusable logic into helper functions.
+
+**For complete testing strategy, patterns, and recommendations, refer to:** [`docs/project-analysis/project-testing.md`](../../docs/project-analysis/project-testing.md)
